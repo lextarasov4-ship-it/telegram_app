@@ -11,14 +11,17 @@ public class RequestService {
         this.managerId = managerId;
     }
 
+    public long getManagerId() {
+        return managerId;
+    }
+
     public void sendRequestToManager(AbsSender sender, long clientId, String clientName, UserState state, Tariff tariff)
         throws TelegramApiException {
         String text = "Новая заявка от клиента\n"
             + "Клиент: " + clientName + " (" + clientId + ")\n"
-            + "Мероприятие: " + state.getEventName() + "\n"
-            + "Дата: " + state.getEventDate() + "\n"
-            + "Возраст ребёнка: " + state.getChildAge() + "\n"
-            + "Количество гостей: " + state.getGuestsCount() + "\n"
+            + "Имя: " + state.getCustomerName() + "\n"
+            + "Телефон: " + state.getPhoneNumber() + "\n"
+            + "Мероприятие: " + state.getTariffName() + "\n"
             + "Цена: " + tariff.getPrice() + " ₽";
 
         SendMessage message = SendMessage.builder()

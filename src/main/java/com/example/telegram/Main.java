@@ -22,7 +22,9 @@ public class Main {
         long managerId = Long.parseLong(managerIdValue);
         TariffService tariffService = new TariffService();
         RequestService requestService = new RequestService(managerId);
-        EventBot bot = new EventBot(botToken, botUsername, tariffService, requestService);
+        RequestStore requestStore = new RequestStore();
+        ErrorHandler errorHandler = new ErrorHandler(managerId);
+        EventBot bot = new EventBot(botToken, botUsername, tariffService, requestService, requestStore, errorHandler);
 
         TelegramBotsApi botsApi = new TelegramBotsApi(DefaultBotSession.class);
         botsApi.registerBot(bot);

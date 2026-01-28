@@ -3,17 +3,17 @@ package com.example.telegram;
 public class UserState {
     public enum Step {
         IDLE,
-        WAITING_DATE,
-        WAITING_AGE,
-        WAITING_GUESTS,
-        WAITING_CONFIRM
+        CHOOSING_TARIFF,
+        ENTERING_NAME,
+        ENTERING_PHONE,
+        CONFIRMING,
+        CANCELLED
     }
 
     private Step step = Step.IDLE;
-    private String eventName;
-    private String eventDate;
-    private String childAge;
-    private String guestsCount;
+    private String tariffName;
+    private String customerName;
+    private String phoneNumber;
 
     public Step getStep() {
         return step;
@@ -23,43 +23,34 @@ public class UserState {
         this.step = step;
     }
 
-    public String getEventName() {
-        return eventName;
+    public String getTariffName() {
+        return tariffName;
     }
 
-    public void setEventName(String eventName) {
-        this.eventName = eventName;
+    public void setTariffName(String tariffName) {
+        this.tariffName = tariffName;
     }
 
-    public String getEventDate() {
-        return eventDate;
+    public String getCustomerName() {
+        return customerName;
     }
 
-    public void setEventDate(String eventDate) {
-        this.eventDate = eventDate;
+    public void setCustomerName(String customerName) {
+        this.customerName = customerName;
     }
 
-    public String getChildAge() {
-        return childAge;
+    public String getPhoneNumber() {
+        return phoneNumber;
     }
 
-    public void setChildAge(String childAge) {
-        this.childAge = childAge;
-    }
-
-    public String getGuestsCount() {
-        return guestsCount;
-    }
-
-    public void setGuestsCount(String guestsCount) {
-        this.guestsCount = guestsCount;
+    public void setPhoneNumber(String phoneNumber) {
+        this.phoneNumber = phoneNumber;
     }
 
     public void reset() {
         step = Step.IDLE;
-        eventName = null;
-        eventDate = null;
-        childAge = null;
-        guestsCount = null;
+        tariffName = null;
+        customerName = null;
+        phoneNumber = null;
     }
 }
