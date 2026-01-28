@@ -23,17 +23,20 @@ public class MessageHandler {
     private final RequestService requestService;
     private final RequestStore requestStore;
     private final UserStateStore userStateStore;
+    private final UserProfileStore userProfileStore;
     private final ErrorHandler errorHandler;
 
     public MessageHandler(TariffService tariffService,
                           RequestService requestService,
                           RequestStore requestStore,
                           UserStateStore userStateStore,
+                          UserProfileStore userProfileStore,
                           ErrorHandler errorHandler) {
         this.tariffService = tariffService;
         this.requestService = requestService;
         this.requestStore = requestStore;
         this.userStateStore = userStateStore;
+        this.userProfileStore = userProfileStore;
         this.errorHandler = errorHandler;
     }
 
@@ -51,7 +54,9 @@ public class MessageHandler {
         UserState state = userStateStore.get(chatId);
 
         if ("/start".equals(text)) {
-            sendWelcome(sender, chatId, message.getFrom().getFirstName());
+            UserProfile profile = userProfileStore.getOrCreate(chatId);
+            String displayName = profile.hasName() ? profile.name() : message.getFrom().getFirstName();
+            sendWelcome(sender, chatId, displayName);
             return;
         }
 
@@ -104,13 +109,23 @@ public class MessageHandler {
     private void handleStateInput(AbsSender sender, long chatId, String text, UserState state) throws TelegramApiException {
         if (state.getStep() == UserState.Step.ENTERING_NAME) {
             state.setCustomerName(text);
-            state.setStep(UserState.Step.ENTERING_PHONE);
-            sendText(sender, chatId, "Введите номер телефона для связи:");
+            userProfileStore.saveName(chatId, text);
+            UserProfile profile = userProfileStore.find(chatId).orElse(new UserProfile(chatId, text, null));
+            if (profile.hasPhone()) {
+                state.setPhoneNumber(profile.phone());
+                state.setStep(UserState.Step.CONFIRMING);
+                Tariff tariff = tariffService.findByName(state.getTariffName());
+                sendConfirmation(sender, chatId, state, tariff);
+            } else {
+                state.setStep(UserState.Step.ENTERING_PHONE);
+                sendText(sender, chatId, "Введите номер телефона (спрошу один раз и запомню):");
+            }
             return;
         }
 
         if (state.getStep() == UserState.Step.ENTERING_PHONE) {
             state.setPhoneNumber(text);
+            userProfileStore.savePhone(chatId, text);
             state.setStep(UserState.Step.CONFIRMING);
             Tariff tariff = tariffService.findByName(state.getTariffName());
             sendConfirmation(sender, chatId, state, tariff);

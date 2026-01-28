@@ -5,6 +5,8 @@ import java.util.Optional;
 import org.telegram.telegrambots.meta.api.methods.AnswerCallbackQuery;
 import org.telegram.telegrambots.meta.api.methods.send.SendMessage;
 import org.telegram.telegrambots.meta.api.objects.CallbackQuery;
+import org.telegram.telegrambots.meta.api.objects.replykeyboard.InlineKeyboardMarkup;
+import org.telegram.telegrambots.meta.api.objects.replykeyboard.buttons.InlineKeyboardButton;
 import org.telegram.telegrambots.meta.api.objects.replykeyboard.ReplyKeyboardRemove;
 import org.telegram.telegrambots.meta.bots.AbsSender;
 import org.telegram.telegrambots.meta.exceptions.TelegramApiException;
@@ -14,17 +16,20 @@ public class CallbackHandler {
     private final RequestService requestService;
     private final RequestStore requestStore;
     private final UserStateStore userStateStore;
+    private final UserProfileStore userProfileStore;
     private final ErrorHandler errorHandler;
 
     public CallbackHandler(TariffService tariffService,
                            RequestService requestService,
                            RequestStore requestStore,
                            UserStateStore userStateStore,
+                           UserProfileStore userProfileStore,
                            ErrorHandler errorHandler) {
         this.tariffService = tariffService;
         this.requestService = requestService;
         this.requestStore = requestStore;
         this.userStateStore = userStateStore;
+        this.userProfileStore = userProfileStore;
         this.errorHandler = errorHandler;
     }
 
@@ -56,8 +61,23 @@ public class CallbackHandler {
                 return;
             }
             state.setTariffName(tariffName);
-            state.setStep(UserState.Step.ENTERING_NAME);
-            sendText(sender, chatId, "Как вас зовут? Укажите имя для заявки.");
+            UserProfile profile = userProfileStore.getOrCreate(chatId);
+            if (profile.hasName()) {
+                state.setCustomerName(profile.name());
+            }
+            if (profile.hasPhone()) {
+                state.setPhoneNumber(profile.phone());
+            }
+            if (!profile.hasName()) {
+                state.setStep(UserState.Step.ENTERING_NAME);
+                sendText(sender, chatId, "Как вас зовут? (спрошу один раз и запомню)");
+            } else if (!profile.hasPhone()) {
+                state.setStep(UserState.Step.ENTERING_PHONE);
+                sendText(sender, chatId, "Введите номер телефона (спрошу один раз и запомню):");
+            } else {
+                state.setStep(UserState.Step.CONFIRMING);
+                sendConfirmation(sender, chatId, state, tariff);
+            }
             answerCallback(sender, query);
             return;
         }
@@ -102,6 +122,35 @@ public class CallbackHandler {
         SendMessage message = SendMessage.builder()
             .chatId(String.valueOf(chatId))
             .text(text)
+            .build();
+        sender.execute(message);
+    }
+
+    private void sendConfirmation(AbsSender sender, long chatId, UserState state, Tariff tariff) throws TelegramApiException {
+        String summary = "Проверьте данные:\n"
+            + "Мероприятие: " + state.getTariffName() + "\n"
+            + "Имя: " + state.getCustomerName() + "\n"
+            + "Телефон: " + state.getPhoneNumber() + "\n"
+            + "Стоимость: " + tariff.getPrice() + " ₽\n\n"
+            + "Подтверждаем заявку?";
+
+        InlineKeyboardButton confirmButton = InlineKeyboardButton.builder()
+            .text("Подтвердить")
+            .callbackData(CallbackData.CONFIRM.getCode())
+            .build();
+        InlineKeyboardButton cancelButton = InlineKeyboardButton.builder()
+            .text("Отменить")
+            .callbackData(CallbackData.CANCEL.getCode())
+            .build();
+
+        InlineKeyboardMarkup keyboard = InlineKeyboardMarkup.builder()
+            .keyboard(java.util.List.of(java.util.List.of(confirmButton, cancelButton)))
+            .build();
+
+        SendMessage message = SendMessage.builder()
+            .chatId(String.valueOf(chatId))
+            .text(summary)
+            .replyMarkup(keyboard)
             .build();
         sender.execute(message);
     }
